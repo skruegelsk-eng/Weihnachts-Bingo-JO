@@ -1,0 +1,1893 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Weihnachtslieder-Bingo</title>
+    <style>
+        /* =========================================================
+           FESTLICHES DESIGN-SYSTEM (100% OFFLINE / VANILLA CSS)
+           ========================================================= */
+        :root {
+            --bg-top: #10382b;
+            --bg-bottom: #061712;
+            --bg-card: rgba(12, 42, 32, 0.88);
+            --bg-panel: #0b261d;
+            --bg-input: #061812;
+            --gold-light: #f7e4a1;
+            --gold: #e0b84c;
+            --gold-dark: #b38922;
+            --berry: #b91c1c;
+            --berry-dark: #8f1414;
+            --cream: #fdfbf7;
+            --cream-muted: rgba(253, 251, 247, 0.72);
+            --border-gold: rgba(224, 184, 76, 0.32);
+            --border-subtle: rgba(255, 255, 255, 0.14);
+            --danger: #f87171;
+            --danger-bg: rgba(153, 27, 27, 0.35);
+            --success: #4ade80;
+            --radius-sm: 10px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-xl: 26px;
+            --shadow-lg: 0 18px 40px -10px rgba(0, 0, 0, 0.65);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            min-height: 100dvh;
+            width: 100%;
+            overflow-x: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: radial-gradient(circle at top center, var(--bg-top) 0%, var(--bg-bottom) 100%);
+            color: var(--cream);
+            line-height: 1.4;
+        }
+
+        /* Hintergrund-Canvas (Schnee & Konfetti) */
+        #snow-canvas, #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        #snow-canvas { z-index: 0; }
+        #confetti-canvas { z-index: 90; }
+
+        /* Haupt-Layout */
+        .app-shell {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 500px;
+            min-height: 100dvh;
+            margin: 0 auto;
+            padding: 12px 12px 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        /* Header */
+        .app-header {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .btn-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            border: 1px solid var(--border-subtle);
+            background: rgba(15, 50, 38, 0.85);
+            color: var(--cream);
+            cursor: pointer;
+            transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+            white-space: nowrap;
+        }
+        .btn-pill:active { transform: scale(0.95); }
+        .btn-pill.btn-gold-outline {
+            border-color: rgba(224, 184, 76, 0.55);
+            color: var(--gold-light);
+            background: rgba(224, 184, 76, 0.12);
+        }
+        .btn-pill.btn-gold-outline:hover {
+            background: rgba(224, 184, 76, 0.22);
+        }
+
+        .title-block {
+            text-align: center;
+        }
+        .app-title {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(1.55rem, 6vw, 2rem);
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            background: linear-gradient(90deg, var(--gold-light), var(--cream), var(--gold));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+        }
+        .app-subtitle {
+            font-size: 12px;
+            color: var(--cream-muted);
+            margin-top: 2px;
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .status-chip {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: rgba(6, 23, 18, 0.72);
+            border: 1px solid var(--border-gold);
+            color: var(--gold-light);
+        }
+
+        /* Bingo-Spielfeld */
+        .board-wrap {
+            width: 100%;
+            margin: auto 0;
+        }
+        .bingo-grid {
+            display: grid;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            gap: 6px;
+            padding: 8px;
+            border-radius: var(--radius-lg);
+            background: rgba(5, 19, 14, 0.65);
+            border: 1.5px solid var(--border-gold);
+            box-shadow: var(--shadow-lg);
+            backdrop-filter: blur(6px);
+        }
+        .bingo-grid.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+        .bingo-grid.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .bingo-grid.grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 6px; }
+
+        /* Einzelne Bingo-Kachel */
+        .bingo-tile {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 5px;
+            border-radius: var(--radius-md);
+            border: 1.5px solid rgba(224, 184, 76, 0.26);
+            background: linear-gradient(160deg, rgba(22, 72, 54, 0.92), rgba(13, 46, 35, 0.95));
+            color: var(--cream);
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .grid-3 .bingo-tile {
+            border-radius: var(--radius-lg);
+            padding: 8px;
+        }
+        .grid-5 .bingo-tile {
+            border-radius: var(--radius-sm);
+            padding: 3px;
+        }
+        .bingo-tile:active { transform: scale(0.93); }
+
+        .bingo-tile .tile-text {
+            width: 100%;
+            font-weight: 600;
+            line-height: 1.18;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            hyphens: auto;
+        }
+
+        /* Markierter Zustand */
+        .bingo-tile.marked {
+            background: linear-gradient(135deg, var(--berry-dark) 0%, var(--berry) 100%);
+            border-color: var(--gold);
+            box-shadow: 0 4px 14px -2px rgba(224, 184, 76, 0.4), inset 0 0 12px rgba(247, 228, 161, 0.2);
+            color: var(--cream);
+        }
+
+        /* Joker-Feld (5x5 Mitte) */
+        .bingo-tile.joker {
+            background: linear-gradient(135deg, #1b4d3e 0%, #266a54 100%);
+            border-color: var(--gold);
+            color: var(--gold-light);
+        }
+        .bingo-tile.joker.marked {
+            background: linear-gradient(135deg, var(--berry-dark) 0%, var(--berry) 100%);
+        }
+
+        /* Gewonnene Reihe */
+        .bingo-tile.winning {
+            background: linear-gradient(135deg, var(--gold-dark) 0%, var(--gold-light) 100%);
+            border-color: #ffffff;
+            color: #071c15;
+            box-shadow: 0 0 18px rgba(247, 228, 161, 0.75);
+            animation: pulseGold 1.8s infinite;
+        }
+        .bingo-tile.winning .tile-text { font-weight: 800; }
+
+        @keyframes pulseGold {
+            0%, 100% { box-shadow: 0 0 12px rgba(224, 184, 76, 0.65); }
+            50% { box-shadow: 0 0 24px rgba(247, 228, 161, 0.95); }
+        }
+
+        .tile-badge {
+            position: absolute;
+            top: 3px;
+            right: 4px;
+            font-size: 11px;
+            line-height: 1;
+            font-weight: 800;
+            color: var(--gold-light);
+            animation: popIn 0.22s ease-out forwards;
+        }
+        .bingo-tile.winning .tile-badge { color: #071c15; }
+        .grid-3 .tile-badge { font-size: 14px; top: 6px; right: 8px; }
+        .grid-5 .tile-badge { font-size: 9px; top: 2px; right: 3px; }
+
+        @keyframes popIn {
+            0% { transform: scale(0.4); opacity: 0; }
+            80% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Footer */
+        .app-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 11.5px;
+            color: var(--cream-muted);
+        }
+
+        /* =========================================================
+           MODALS & OVERLAYS
+           ========================================================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(4px);
+        }
+        .modal-backdrop.open { display: flex; }
+
+        .modal-card {
+            width: 100%;
+            max-width: 480px;
+            max-height: 90dvh;
+            background: var(--bg-panel);
+            border: 1.5px solid var(--border-gold);
+            border-radius: var(--radius-xl);
+            padding: 18px;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-card.modal-sm { max-width: 360px; text-align: center; }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            flex-shrink: 0;
+        }
+        .modal-title {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--gold-light);
+        }
+        .modal-close-btn {
+            background: transparent;
+            border: none;
+            color: var(--cream-muted);
+            font-size: 24px;
+            line-height: 1;
+            padding: 4px 8px;
+            cursor: pointer;
+        }
+        .modal-close-btn:hover { color: #ffffff; }
+
+        /* Tabs */
+        .tabs-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            background: var(--bg-input);
+            padding: 4px;
+            border-radius: var(--radius-md);
+            margin-bottom: 12px;
+            flex-shrink: 0;
+        }
+        .tab-btn {
+            border: none;
+            background: transparent;
+            color: var(--cream-muted);
+            font-size: 12px;
+            font-weight: 700;
+            padding: 9px 6px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.18s, color 0.18s;
+        }
+        .tab-btn.active {
+            background: var(--gold);
+            color: #071c15;
+        }
+
+        .subtabs-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+        .subtab-btn {
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--cream-muted);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 7px 8px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .subtab-btn.active {
+            border-color: var(--gold);
+            background: rgba(224, 184, 76, 0.18);
+            color: var(--gold-light);
+        }
+
+        .tab-panel {
+            display: none;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .tab-panel.active { display: flex; }
+
+        /* Formulare & Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.14s ease, opacity 0.15s ease;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-gold {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+            color: #071c15;
+        }
+        .btn-berry {
+            background: linear-gradient(135deg, var(--berry-dark) 0%, var(--berry) 100%);
+            color: #ffffff;
+            border: 1px solid rgba(247, 228, 161, 0.35);
+        }
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--cream);
+            border: 1px solid var(--border-subtle);
+        }
+        .btn-danger-outline {
+            background: transparent;
+            color: var(--danger);
+            border: 1px solid rgba(248, 113, 113, 0.4);
+        }
+        .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 10px; }
+        .btn-full { width: 100%; }
+
+        .input-row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+        .text-input, .textarea-input {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1.5px solid var(--border-gold);
+            border-radius: var(--radius-md);
+            color: var(--cream);
+            font-size: 13px;
+            padding: 10px 12px;
+            outline: none;
+            font-family: inherit;
+        }
+        .text-input:focus, .textarea-input:focus {
+            border-color: var(--gold-light);
+        }
+        .textarea-input {
+            flex: 1;
+            min-height: 150px;
+            resize: none;
+            line-height: 1.5;
+        }
+
+        /* Scrollbare Listen */
+        .scroll-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-right: 4px;
+            min-height: 120px;
+        }
+        .scroll-list::-webkit-scrollbar { width: 6px; }
+        .scroll-list::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 8px; }
+        .scroll-list::-webkit-scrollbar-thumb { background: rgba(224, 184, 76, 0.45); border-radius: 8px; }
+
+        /* Song-Zeile im Einzeleditor */
+        .song-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            font-size: 13px;
+        }
+        .song-item-name {
+            flex: 1;
+            word-break: break-word;
+            cursor: pointer;
+        }
+        .song-item-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .icon-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(0, 0, 0, 0.25);
+            color: var(--cream);
+            font-size: 12px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .icon-btn.del { color: var(--danger); border-color: rgba(248, 113, 113, 0.3); }
+
+        /* Info & Warn-Banner */
+        .meta-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 12px;
+            margin-bottom: 8px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        .warn-box {
+            display: none;
+            background: var(--danger-bg);
+            border: 1px solid rgba(248, 113, 113, 0.5);
+            color: #fecaca;
+            font-size: 12px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            flex-shrink: 0;
+        }
+        .warn-box.show { display: block; }
+
+        /* Rastergröße-Auswahl */
+        .size-toggle {
+            display: inline-flex;
+            background: var(--bg-input);
+            border: 1px solid var(--border-gold);
+            border-radius: 10px;
+            padding: 2px;
+        }
+        .size-opt {
+            border: none;
+            background: transparent;
+            color: var(--cream-muted);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 5px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .size-opt.active {
+            background: var(--gold);
+            color: #071c15;
+        }
+
+        /* Spielleiter-Ziehung & Kontrollliste */
+        .draw-box {
+            background: var(--bg-input);
+            border: 1.5px solid var(--border-gold);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            text-align: center;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+        .draw-current {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--gold-light);
+            min-height: 24px;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .host-song-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 9px 11px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--cream);
+            font-size: 13px;
+            text-align: left;
+            cursor: pointer;
+        }
+        .host-song-row.played {
+            background: rgba(224, 184, 76, 0.12);
+            border-color: rgba(224, 184, 76, 0.45);
+            color: var(--cream-muted);
+            text-decoration: line-through;
+        }
+        .host-check {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 800;
+            flex-shrink: 0;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: transparent;
+        }
+        .host-song-row.played .host-check {
+            background: var(--gold);
+            border-color: var(--gold);
+            color: #071c15;
+        }
+
+        /* Teilen-Karten */
+        .share-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-gold);
+            border-radius: var(--radius-md);
+            padding: 13px;
+            margin-bottom: 10px;
+        }
+        .share-card h3 {
+            font-size: 14px;
+            color: var(--gold-light);
+            margin-bottom: 4px;
+        }
+        .share-card p {
+            font-size: 12px;
+            color: var(--cream-muted);
+            margin-bottom: 10px;
+        }
+
+        /* Regeln-Liste */
+        .rules-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            text-align: left;
+            margin-bottom: 16px;
+            font-size: 13px;
+        }
+        .rules-list li {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+        .rule-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--berry);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%) translateY(12px);
+            z-index: 100;
+            background: var(--gold-light);
+            color: #071c15;
+            font-size: 12.5px;
+            font-weight: 800;
+            padding: 10px 18px;
+            border-radius: 999px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            white-space: nowrap;
+            max-width: 92vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .flex-gap { display: flex; gap: 8px; }
+        .mt-2 { margin-top: 8px; }
+        .mb-2 { margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+
+    <canvas id="snow-canvas"></canvas>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- =========================================================
+         HAUPT-ANSICHT (SPIELER)
+         ========================================================= -->
+    <div class="app-shell">
+        <header class="app-header">
+            <div class="top-bar">
+                <button id="btn-rules" class="btn-pill" type="button">❓ Regeln</button>
+                <button id="btn-open-manager" class="btn-pill btn-gold-outline" type="button">⚙️ Songs &amp; Spielleiter</button>
+                <button id="btn-new-card" class="btn-pill" type="button">🔄 Neu</button>
+            </div>
+
+            <div class="title-block">
+                <h1 class="app-title">🎄 Weihnachtslieder-Bingo</h1>
+                <p id="mode-subtitle" class="app-subtitle">Tippe erkannte Lieder an · 4 in einer Reihe = BINGO!</p>
+            </div>
+
+            <div class="status-row">
+                <span id="status-chip" class="status-chip">0 / 16 markiert</span>
+            </div>
+        </header>
+
+        <main class="board-wrap">
+            <div id="bingo-grid" class="bingo-grid grid-4" aria-label="Bingo-Spielfeld"></div>
+        </main>
+
+        <footer class="app-footer">
+            <span id="footer-info">30 Lieder · 4×4 Raster</span>
+            <span>Tippen zum Markieren</span>
+        </footer>
+    </div>
+
+    <!-- =========================================================
+         MODAL: BINGO / FULL HOUSE FEIER
+         ========================================================= -->
+    <div id="modal-win" class="modal-backdrop">
+        <div class="modal-card modal-sm">
+            <div id="win-emoji" style="font-size: 46px; margin-bottom: 6px;">🎉🎄✨</div>
+            <h2 id="win-title" class="modal-title" style="font-size: 1.8rem; margin-bottom: 8px;">BINGO!</h2>
+            <p id="win-desc" style="font-size: 13.5px; color: var(--cream-muted); margin-bottom: 18px;">
+                Du hast eine komplette Reihe voll! Ruf laut <strong>„BINGO!“</strong> und zeig dein Handy.
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button id="btn-continue-fullhouse" class="btn btn-gold btn-full" type="button">Weiterspielen (Full House)</button>
+                <button id="btn-win-close" class="btn btn-ghost btn-full" type="button">Karte ansehen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL: REGELN
+         ========================================================= -->
+    <div id="modal-rules" class="modal-backdrop">
+        <div class="modal-card modal-sm">
+            <div class="modal-header">
+                <h2 class="modal-title">📜 Spielregeln</h2>
+                <button class="modal-close-btn" type="button" aria-label="Schließen">&times;</button>
+            </div>
+            <ol class="rules-list">
+                <li>
+                    <span class="rule-num">1</span>
+                    <span><strong>Zuhören &amp; nicht vorsagen:</strong> Ein Weihnachtslied wird kurz angespielt. Verrate den Titel nicht laut!</span>
+                </li>
+                <li>
+                    <span class="rule-num">2</span>
+                    <span><strong>Antippen:</strong> Steht das erkannte Lied auf deiner Karte? Tippe es an, um es festlich zu markieren.</span>
+                </li>
+                <li>
+                    <span class="rule-num">3</span>
+                    <span><strong>BINGO rufen:</strong> Hast du eine ganze Reihe (waagerecht, senkrecht oder diagonal), ruf laut <strong>„BINGO!“</strong></span>
+                </li>
+            </ol>
+            <button class="btn btn-gold btn-full modal-close-trigger" type="button">Alles klar!</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL: NEUE KARTE BESTÄTIGEN
+         ========================================================= -->
+    <div id="modal-confirm-new" class="modal-backdrop">
+        <div class="modal-card modal-sm">
+            <div style="font-size: 34px; margin-bottom: 6px;">🔄</div>
+            <h2 class="modal-title" style="margin-bottom: 6px;">Neue Karte mischen?</h2>
+            <p style="font-size: 13px; color: var(--cream-muted); margin-bottom: 16px;">
+                Deine bisherigen Markierungen werden dabei zurückgesetzt.
+            </p>
+            <div class="flex-gap">
+                <button class="btn btn-ghost modal-close-trigger" style="flex: 1;" type="button">Abbrechen</button>
+                <button id="btn-confirm-new-yes" class="btn btn-berry" style="flex: 1;" type="button">Neu mischen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL: SONGS & SPIELLEITER-BEREICH
+         ========================================================= -->
+    <div id="modal-manager" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">⚙️ Songs &amp; Spielleiter</h2>
+                <button class="modal-close-btn" type="button" aria-label="Schließen">&times;</button>
+            </div>
+
+            <!-- Haupt-Tabs -->
+            <div class="tabs-bar">
+                <button class="tab-btn active" data-tab="songs" type="button">🎵 Songs</button>
+                <button class="tab-btn" data-tab="host" type="button">🎙️ Spielleiter</button>
+                <button class="tab-btn" data-tab="share" type="button">📤 Teilen</button>
+            </div>
+
+            <!-- =================================================
+                 TAB 1: SONGS ANPASSEN (EINZELN & BULK)
+                 ================================================= -->
+            <div id="panel-songs" class="tab-panel active">
+                <div class="meta-bar">
+                    <div>
+                        <strong id="song-count-label" style="color: var(--gold-light);">30 Songs</strong>
+                        <span id="song-min-hint" style="color: var(--cream-muted);">(min. 16)</span>
+                    </div>
+                    <div class="size-toggle" role="group" aria-label="Rastergröße">
+                        <button id="btn-size-3" class="size-opt" type="button">3×3 (ab 9)</button>
+                        <button id="btn-size-4" class="size-opt active" type="button">4×4 (ab 16)</button>
+                        <button id="btn-size-5" class="size-opt" type="button">5×5 + Joker</button>
+                    </div>
+                </div>
+
+                <div id="song-warn-box" class="warn-box"></div>
+
+                <!-- Umschalter Einzeln / Bulk -->
+                <div class="subtabs-bar">
+                    <button id="subtab-single" class="subtab-btn active" type="button">✏️ Einzeln bearbeiten</button>
+                    <button id="subtab-bulk" class="subtab-btn" type="button">📋 Komplette Liste</button>
+                </div>
+
+                <!-- Modus A: Einzeln bearbeiten -->
+                <div id="editor-single" class="tab-panel active">
+                    <div class="input-row">
+                        <input id="input-new-song" class="text-input" type="text" placeholder="Neues Lied eingeben &amp; Enter..." autocomplete="off">
+                        <button id="btn-add-song" class="btn btn-gold btn-sm" type="button">＋</button>
+                    </div>
+                    <div id="single-song-list" class="scroll-list"></div>
+                </div>
+
+                <!-- Modus B: Bulk-Editor -->
+                <div id="editor-bulk" class="tab-panel">
+                    <textarea id="textarea-bulk" class="textarea-input" placeholder="Ein Weihnachtslied pro Zeile einfügen..."></textarea>
+                    <button id="btn-apply-bulk" class="btn btn-gold btn-full mt-2" type="button">✅ Liste übernehmen</button>
+                </div>
+
+                <!-- Hilfsbuttons -->
+                <div class="flex-gap mt-2" style="flex-shrink: 0;">
+                    <button id="btn-load-defaults" class="btn btn-ghost btn-sm" style="flex: 1;" type="button">🎄 Standard-30 laden</button>
+                    <button id="btn-clear-songs" class="btn btn-danger-outline btn-sm" type="button">🗑️ Leeren</button>
+                </div>
+            </div>
+
+            <!-- =================================================
+                 TAB 2: TEILEN MIT MITSPIELERN
+                 ================================================= -->
+            <div id="panel-share" class="tab-panel" style="overflow-y: auto;">
+                <div id="share-warn-box" class="warn-box"></div>
+
+                <div class="share-card">
+                    <h3>🔗 Variante 1: Teilbarer Link</h3>
+                    <p>
+                        Ideal, wenn die App online liegt. Deine aktuelle Songliste (<strong id="share-count-1">30</strong> Lieder, <strong id="share-size-1">4×4</strong>) wird direkt im Link gespeichert – jeder Mitspieler erhält sofort eine eigene gemischte Karte.
+                    </p>
+                    <button id="btn-copy-link" class="btn btn-gold btn-full" type="button">🔗 Link für Mitspieler kopieren</button>
+                </div>
+
+                <div class="share-card">
+                    <h3>💾 Variante 2: Fertige HTML-Datei (WhatsApp)</h3>
+                    <p>
+                        Lädt diese komplette App als eigene <strong>.html-Datei</strong> herunter – mit deiner individuellen Songliste fest eingebaut. Einfach in eure WhatsApp-Gruppe schicken, funktioniert komplett ohne Server!
+                    </p>
+                    <button id="btn-download-html" class="btn btn-berry btn-full" type="button">💾 Als eigene HTML-Datei speichern</button>
+                </div>
+            </div>
+
+            <!-- =================================================
+                 TAB 3: SPIELLEITER-KONTROLLLISTE
+                 ================================================= -->
+            <div id="panel-host" class="tab-panel">
+                <div class="draw-box">
+                    <div id="drawn-song-display" class="draw-current">Bereit zum Ziehen...</div>
+                    <button id="btn-draw-song" class="btn btn-berry btn-full" type="button">🎲 Zufälliges nächstes Lied ziehen</button>
+                </div>
+
+                <div class="meta-bar">
+                    <span>Gespielt: <strong id="host-played-count" style="color: var(--gold-light);">0</strong> / <span id="host-total-count">30</span></span>
+                    <button id="btn-host-reset" class="btn btn-danger-outline btn-sm" type="button" style="padding: 4px 8px; font-size: 11px;">Runde zurücksetzen</button>
+                </div>
+
+                <!-- Umschalter Kontrollliste / Nummerierter Verlauf -->
+                <div class="subtabs-bar">
+                    <button id="host-subtab-all" class="subtab-btn active" type="button">☑️ Alle Songs</button>
+                    <button id="host-subtab-history" class="subtab-btn" type="button">📜 Verlauf (<span id="history-badge">0</span>)</button>
+                </div>
+
+                <div id="host-song-list" class="scroll-list"></div>
+                <div id="host-history-list" class="scroll-list" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- =========================================================
+         JAVASCRIPT LOGIK (100% VANILLA & OFFLINE-FÄHIG)
+         ========================================================= -->
+    <script>
+        (function () {
+            // Eingebettete Konfiguration (wird beim HTML-Export automatisch befüllt)
+            /*__EMBEDDED_CONFIG_START__*/
+            const EMBEDDED_CONFIG = null;
+            /*__EMBEDDED_CONFIG_END__*/
+
+            const DEFAULT_SONGS = [
+                "Last Christmas",
+                "All I Want for Christmas Is You",
+                "In der Weihnachtsbäckerei",
+                "Driving Home for Christmas",
+                "O Tannenbaum",
+                "Stille Nacht",
+                "Feliz Navidad",
+                "Jingle Bells",
+                "Drei Haselnüsse für Aschenbrödel",
+                "Kling Glöckchen",
+                "Leise rieselt der Schnee",
+                "Oh du fröhliche",
+                "Wonderful Dream",
+                "Let It Snow!",
+                "Rockin' Around the Christmas Tree",
+                "Rudolph the Red-Nosed Reindeer",
+                "White Christmas",
+                "Merry Christmas Everyone",
+                "Happy Xmas (War Is Over)",
+                "Do They Know It's Christmas?",
+                "It's Beginning to Look a Lot Like Christmas",
+                "Santa Claus Is Coming to Town",
+                "Jingle Bell Rock",
+                "We Wish You a Merry Christmas",
+                "Schneeflöckchen Weißröckchen",
+                "Süßer die Glocken nie klingen",
+                "Ihr Kinderlein kommet",
+                "Morgen kommt der Weihnachtsmann",
+                "Fröhliche Weihnacht überall",
+                "Morgen Kinder wird's was geben"
+            ];
+
+            const STORAGE_PREFIX = 'weihnachts_bingo_v2_';
+
+            // App-Zustand
+            let state = {
+                songs: [...DEFAULT_SONGS],
+                gridSize: 4,            // 3, 4 oder 5
+                card: [],               // 9, 16 oder 25 Einträge
+                marked: [],             // Indizes
+                bingoAchieved: false,
+                fullHouseAchieved: false,
+                hostHistory: []         // Geordnete Liste gespielter Songs (1, 2, 3...)
+            };
+
+            let editingIndex = -1; // Index für Inline-Bearbeitung im Einzel-Editor
+
+            // DOM-Referenzen
+            const gridEl = document.getElementById('bingo-grid');
+            const statusChipEl = document.getElementById('status-chip');
+            const modeSubtitleEl = document.getElementById('mode-subtitle');
+            const footerInfoEl = document.getElementById('footer-info');
+
+            const modalWin = document.getElementById('modal-win');
+            const modalRules = document.getElementById('modal-rules');
+            const modalConfirmNew = document.getElementById('modal-confirm-new');
+            const modalManager = document.getElementById('modal-manager');
+
+            // =========================================================
+            // HILFSFUNKTIONEN: UTF-8 BASE64URL & HASHING
+            // =========================================================
+            function encodeConfigToHash(configObj) {
+                const json = JSON.stringify(configObj);
+                const bytes = new TextEncoder().encode(json);
+                let bin = '';
+                for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+                return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            }
+
+            function decodeConfigFromHash(b64) {
+                try {
+                    let base64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+                    while (base64.length % 4) base64 += '=';
+                    const bin = atob(base64);
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    const json = new TextDecoder().decode(bytes);
+                    const parsed = JSON.parse(json);
+                    if (parsed && Array.isArray(parsed.songs)) {
+                        return {
+                            songs: cleanSongList(parsed.songs),
+                            gridSize: [3, 4, 5].includes(parsed.gridSize) ? parsed.gridSize : 4
+                        };
+                    }
+                } catch (e) {
+                    console.warn('Konfiguration im Link konnte nicht gelesen werden:', e);
+                }
+                return null;
+            }
+
+            function cleanSongList(arr) {
+                const seen = new Set();
+                const result = [];
+                arr.forEach(item => {
+                    const s = String(item).trim();
+                    if (s && !seen.has(s)) {
+                        seen.add(s);
+                        result.push(s);
+                    }
+                });
+                return result;
+            }
+
+            // Einfacher Hash für localStorage-Schlüssel pro Songliste + Größe
+            function getPoolKey(songs, gridSize) {
+                const str = gridSize + '|' + songs.join('\n');
+                let hash = 5381;
+                for (let i = 0; i < str.length; i++) {
+                    hash = ((hash << 5) + hash) + str.charCodeAt(i);
+                    hash = hash & hash;
+                }
+                return STORAGE_PREFIX + Math.abs(hash).toString(36);
+            }
+
+            function getMinSongs(size) {
+                if (size === 3) return 9;
+                if (size === 5) return 24;
+                return 16;
+            }
+
+            function shuffleArray(arr) {
+                const copy = [...arr];
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                return copy;
+            }
+
+            let toastTimer;
+            function showToast(msg) {
+                const el = document.getElementById('toast');
+                el.textContent = msg;
+                el.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+            }
+
+            // =========================================================
+            // SPEICHERN & LADEN
+            // =========================================================
+            function saveState() {
+                try {
+                    const key = getPoolKey(state.songs, state.gridSize);
+                    localStorage.setItem(key, JSON.stringify({
+                        card: state.card,
+                        marked: state.marked,
+                        bingoAchieved: state.bingoAchieved,
+                        fullHouseAchieved: state.fullHouseAchieved,
+                        hostHistory: state.hostHistory
+                    }));
+                    // Aktuelle aktive Konfiguration merken
+                    localStorage.setItem(STORAGE_PREFIX + 'active_config', JSON.stringify({
+                        songs: state.songs,
+                        gridSize: state.gridSize
+                    }));
+                } catch (e) {
+                    console.warn('localStorage nicht verfügbar:', e);
+                }
+            }
+
+            function loadSavedGameForCurrentPool() {
+                try {
+                    const key = getPoolKey(state.songs, state.gridSize);
+                    const raw = localStorage.getItem(key);
+                    if (raw) {
+                        const saved = JSON.parse(raw);
+                        const expectedLen = state.gridSize * state.gridSize;
+                        if (saved && Array.isArray(saved.card) && saved.card.length === expectedLen) {
+                            state.card = saved.card;
+                            state.marked = Array.isArray(saved.marked) ? saved.marked : [];
+                            state.bingoAchieved = !!saved.bingoAchieved;
+                            state.fullHouseAchieved = !!saved.fullHouseAchieved;
+                            state.hostHistory = Array.isArray(saved.hostHistory) ? saved.hostHistory : [];
+                            return true;
+                        }
+                    }
+                } catch (e) {}
+                return false;
+            }
+
+            function generateNewCard() {
+                const minNeeded = getMinSongs(state.gridSize);
+                if (state.songs.length < minNeeded) {
+                    state.card = [];
+                    state.marked = [];
+                    state.bingoAchieved = false;
+                    state.fullHouseAchieved = false;
+                    renderBoard();
+                    return;
+                }
+
+                const shuffled = shuffleArray(state.songs);
+                if (state.gridSize === 5) {
+                    const picked = shuffled.slice(0, 24);
+                    // Joker in der Mitte (Index 12)
+                    picked.splice(12, 0, '⭐ JOKER');
+                    state.card = picked;
+                    state.marked = [12]; // Joker automatisch markiert
+                } else {
+                    state.card = shuffled.slice(0, state.gridSize * state.gridSize);
+                    state.marked = [];
+                }
+                state.bingoAchieved = false;
+                state.fullHouseAchieved = false;
+                saveState();
+                renderBoard();
+            }
+
+            // =========================================================
+            // INITIALISIERUNG
+            // =========================================================
+            function initApp() {
+                let loadedConfig = null;
+
+                // 1. Priorität: URL-Hash (#config=...)
+                const hash = window.location.hash || '';
+                const match = hash.match(/config=([A-Za-z0-9\-_]+)/);
+                if (match && match[1]) {
+                    loadedConfig = decodeConfigFromHash(match[1]);
+                }
+
+                // 2. Priorität: Eingebettete Konfiguration (aus HTML-Export)
+                if (!loadedConfig && EMBEDDED_CONFIG && Array.isArray(EMBEDDED_CONFIG.songs)) {
+                    loadedConfig = {
+                        songs: cleanSongList(EMBEDDED_CONFIG.songs),
+                        gridSize: [3, 4, 5].includes(EMBEDDED_CONFIG.gridSize) ? EMBEDDED_CONFIG.gridSize : 4
+                    };
+                }
+
+                // 3. Priorität: Zuletzt lokal gespeicherte Konfiguration
+                if (!loadedConfig) {
+                    try {
+                        const rawActive = localStorage.getItem(STORAGE_PREFIX + 'active_config');
+                        if (rawActive) {
+                            const parsed = JSON.parse(rawActive);
+                            if (parsed && Array.isArray(parsed.songs) && parsed.songs.length > 0) {
+                                loadedConfig = {
+                                    songs: cleanSongList(parsed.songs),
+                                    gridSize: [3, 4, 5].includes(parsed.gridSize) ? parsed.gridSize : 4
+                                };
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                if (loadedConfig) {
+                    state.songs = loadedConfig.songs;
+                    state.gridSize = loadedConfig.gridSize;
+                } else {
+                    state.songs = [...DEFAULT_SONGS];
+                    state.gridSize = 4;
+                }
+
+                if (!loadSavedGameForCurrentPool()) {
+                    generateNewCard();
+                } else {
+                    renderBoard();
+                }
+
+                initSnowfall();
+            }
+
+            // =========================================================
+            // BINGO-LOGIK & SPIELFELD RENDERN
+            // =========================================================
+            function getWinLines(size) {
+                const lines = [];
+                for (let r = 0; r < size; r++) {
+                    const row = [];
+                    for (let c = 0; c < size; c++) row.push(r * size + c);
+                    lines.push(row);
+                }
+                for (let c = 0; c < size; c++) {
+                    const col = [];
+                    for (let r = 0; r < size; r++) col.push(r * size + c);
+                    lines.push(col);
+                }
+                const d1 = [], d2 = [];
+                for (let i = 0; i < size; i++) {
+                    d1.push(i * size + i);
+                    d2.push(i * size + (size - 1 - i));
+                }
+                lines.push(d1, d2);
+                return lines;
+            }
+
+            function getWinningIndices() {
+                const winSet = new Set();
+                const lines = getWinLines(state.gridSize);
+                lines.forEach(line => {
+                    if (line.every(idx => state.marked.includes(idx))) {
+                        line.forEach(idx => winSet.add(idx));
+                    }
+                });
+                return winSet;
+            }
+
+            function renderBoard() {
+                const totalTiles = state.gridSize * state.gridSize;
+                const minNeeded = getMinSongs(state.gridSize);
+
+                gridEl.className = 'bingo-grid grid-' + state.gridSize;
+                gridEl.innerHTML = '';
+
+                footerInfoEl.textContent = `${state.songs.length} Lieder · ${state.gridSize}×${state.gridSize} Raster`;
+
+                if (state.songs.length < minNeeded || state.card.length !== totalTiles) {
+                    gridEl.style.display = 'flex';
+                    gridEl.style.alignItems = 'center';
+                    gridEl.style.justifyContent = 'center';
+                    gridEl.style.textAlign = 'center';
+                    gridEl.style.padding = '24px';
+                    gridEl.innerHTML = `
+                        <div>
+                            <div style="font-size: 32px; margin-bottom: 8px;">🎵</div>
+                            <div style="font-weight: 700; color: var(--gold-light); margin-bottom: 6px;">Zu wenige Lieder</div>
+                            <div style="font-size: 13px; color: var(--cream-muted); margin-bottom: 14px;">
+                                Für ein ${state.gridSize}×${state.gridSize}-Raster werden mindestens ${minNeeded} Lieder benötigt (aktuell: ${state.songs.length}).
+                            </div>
+                            <button id="btn-fix-songs" class="btn btn-gold btn-sm" type="button">⚙️ Songs anpassen</button>
+                        </div>
+                    `;
+                    document.getElementById('btn-fix-songs').addEventListener('click', openManagerModal);
+                    statusChipEl.textContent = `0 / ${totalTiles} markiert`;
+                    return;
+                }
+
+                gridEl.style.display = 'grid';
+                gridEl.style.padding = '';
+
+                const winningIndices = getWinningIndices();
+
+                state.card.forEach((song, idx) => {
+                    const isJoker = state.gridSize === 5 && idx === 12;
+                    const isMarked = state.marked.includes(idx);
+                    const isWinning = winningIndices.has(idx);
+
+                    const tile = document.createElement('button');
+                    tile.type = 'button';
+                    tile.className = 'bingo-tile'
+                        + (isJoker ? ' joker' : '')
+                        + (isMarked ? ' marked' : '')
+                        + (isWinning ? ' winning' : '');
+
+                    // Dynamische Schriftgröße je nach Raster und Textlänge
+                    let fontSize = state.gridSize === 3 ? 15.5 : (state.gridSize === 5 ? 10.5 : 12.5);
+                    if (song.length > 30) {
+                        fontSize = state.gridSize === 3 ? 12.5 : (state.gridSize === 5 ? 8.5 : 10);
+                    } else if (song.length > 20) {
+                        fontSize = state.gridSize === 3 ? 14 : (state.gridSize === 5 ? 9.5 : 11);
+                    }
+
+                    const span = document.createElement('span');
+                    span.className = 'tile-text';
+                    span.style.fontSize = fontSize + 'px';
+                    span.textContent = song;
+                    tile.appendChild(span);
+
+                    if (isMarked) {
+                        const badge = document.createElement('span');
+                        badge.className = 'tile-badge';
+                        badge.textContent = isWinning ? '★' : '✓';
+                        tile.appendChild(badge);
+                    }
+
+                    tile.addEventListener('click', () => toggleTile(idx));
+                    gridEl.appendChild(tile);
+                });
+
+                statusChipEl.textContent = `${state.marked.length} / ${totalTiles} markiert`;
+
+                if (state.fullHouseAchieved) {
+                    modeSubtitleEl.textContent = '🏆 Full House geschafft! Alle Felder markiert.';
+                } else if (state.bingoAchieved) {
+                    modeSubtitleEl.textContent = `✨ Runde 2: Sammle alle ${totalTiles} Felder für Full House!`;
+                } else {
+                    modeSubtitleEl.textContent = `Tippe erkannte Lieder an · ${state.gridSize} in einer Reihe = BINGO!`;
+                }
+            }
+
+            function toggleTile(idx) {
+                const pos = state.marked.indexOf(idx);
+                if (pos > -1) state.marked.splice(pos, 1);
+                else state.marked.push(idx);
+
+                const totalTiles = state.gridSize * state.gridSize;
+                const hasBingoNow = getWinningIndices().size > 0;
+                const hasFullHouseNow = state.marked.length === totalTiles;
+
+                saveState();
+                renderBoard();
+
+                if (hasFullHouseNow && !state.fullHouseAchieved) {
+                    state.fullHouseAchieved = true;
+                    state.bingoAchieved = true;
+                    saveState();
+                    renderBoard();
+                    showWinModal(true);
+                    launchConfetti();
+                } else if (hasBingoNow && !state.bingoAchieved) {
+                    state.bingoAchieved = true;
+                    saveState();
+                    renderBoard();
+                    showWinModal(false);
+                    launchConfetti();
+                }
+            }
+
+            function showWinModal(isFullHouse) {
+                const emojiEl = document.getElementById('win-emoji');
+                const titleEl = document.getElementById('win-title');
+                const descEl = document.getElementById('win-desc');
+                const btnContinue = document.getElementById('btn-continue-fullhouse');
+
+                if (isFullHouse) {
+                    emojiEl.textContent = '🏆🎄🌟';
+                    titleEl.textContent = 'FULL HOUSE!';
+                    descEl.innerHTML = 'Unglaublich! Du hast <strong>alle Felder</strong> auf deiner Karte erkannt und markiert!';
+                    btnContinue.style.display = 'none';
+                } else {
+                    emojiEl.textContent = '🎉🎄✨';
+                    titleEl.textContent = 'BINGO!';
+                    descEl.innerHTML = `Du hast ${state.gridSize} Weihnachtslieder in einer Reihe! Ruf laut <strong>„BINGO!“</strong> und zeig dein Handy.`;
+                    btnContinue.style.display = 'inline-flex';
+                }
+                openModal(modalWin);
+            }
+
+            // =========================================================
+            // MODALS ÖFFNEN / SCHLIESSEN
+            // =========================================================
+            function openModal(el) {
+                el.classList.add('open');
+            }
+            function closeAllModals() {
+                [modalWin, modalRules, modalConfirmNew, modalManager].forEach(m => m.classList.remove('open'));
+                editingIndex = -1;
+            }
+
+            function openManagerModal() {
+                refreshManagerUI();
+                openModal(modalManager);
+            }
+
+            // =========================================================
+            // SONGS & SPIELLEITER MANAGER
+            // =========================================================
+            const songCountLabel = document.getElementById('song-count-label');
+            const songMinHint = document.getElementById('song-min-hint');
+            const songWarnBox = document.getElementById('song-warn-box');
+            const shareWarnBox = document.getElementById('share-warn-box');
+            const singleSongListEl = document.getElementById('single-song-list');
+            const textareaBulk = document.getElementById('textarea-bulk');
+            const inputNewSong = document.getElementById('input-new-song');
+
+            function updateSongListAndRebuild(newSongs) {
+                state.songs = cleanSongList(newSongs);
+                // Spielleiter-Verlauf bereinigen (nur noch existierende Songs)
+                state.hostHistory = state.hostHistory.filter(s => state.songs.includes(s));
+                generateNewCard();
+                refreshManagerUI();
+            }
+
+            function refreshManagerUI() {
+                const minNeeded = getMinSongs(state.gridSize);
+                const count = state.songs.length;
+                const tooFew = count < minNeeded;
+
+                songCountLabel.textContent = `${count} Songs`;
+                songMinHint.textContent = `(min. ${minNeeded})`;
+
+                document.getElementById('btn-size-3').classList.toggle('active', state.gridSize === 3);
+                document.getElementById('btn-size-4').classList.toggle('active', state.gridSize === 4);
+                document.getElementById('btn-size-5').classList.toggle('active', state.gridSize === 5);
+
+                if (tooFew) {
+                    let msg = `⚠️ Bitte mindestens ${minNeeded} verschiedene Lieder eintragen (noch ${minNeeded - count} fehlen für ${state.gridSize}×${state.gridSize}).`;
+                    if (count >= 9 && count < 16 && state.gridSize > 3) {
+                        msg += ` Tipp: Mit ${count} Liedern ist das 3×3-Raster optimal!`;
+                    }
+                    songWarnBox.textContent = msg;
+                    songWarnBox.classList.add('show');
+                    shareWarnBox.textContent = msg;
+                    shareWarnBox.classList.add('show');
+                } else {
+                    songWarnBox.classList.remove('show');
+                    shareWarnBox.classList.remove('show');
+                }
+
+                // Teilen-Tab Infos
+                document.getElementById('share-count-1').textContent = count;
+                document.getElementById('share-size-1').textContent = `${state.gridSize}×${state.gridSize}`;
+                document.getElementById('btn-copy-link').disabled = tooFew;
+                document.getElementById('btn-download-html').disabled = tooFew;
+
+                renderSingleSongList();
+                textareaBulk.value = state.songs.join('\n');
+                renderHostLists();
+            }
+
+            // Einzeln bearbeiten: Liste rendern
+            function renderSingleSongList() {
+                singleSongListEl.innerHTML = '';
+                if (state.songs.length === 0) {
+                    singleSongListEl.innerHTML = '<div style="text-align:center; padding: 20px; font-size: 12.5px; color: var(--cream-muted);">Noch keine Lieder in der Liste.</div>';
+                    return;
+                }
+
+                state.songs.forEach((song, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'song-item';
+
+                    if (editingIndex === idx) {
+                        const editInput = document.createElement('input');
+                        editInput.type = 'text';
+                        editInput.className = 'text-input';
+                        editInput.style.padding = '5px 8px';
+                        editInput.style.fontSize = '12.5px';
+                        editInput.value = song;
+
+                        const saveEdit = () => {
+                            const val = editInput.value.trim();
+                            if (val) {
+                                const updated = [...state.songs];
+                                updated[idx] = val;
+                                editingIndex = -1;
+                                updateSongListAndRebuild(updated);
+                                showToast('Lied aktualisiert');
+                            } else {
+                                editingIndex = -1;
+                                renderSingleSongList();
+                            }
+                        };
+
+                        editInput.addEventListener('keydown', e => {
+                            if (e.key === 'Enter') saveEdit();
+                            if (e.key === 'Escape') { editingIndex = -1; renderSingleSongList(); }
+                        });
+
+                        const saveBtn = document.createElement('button');
+                        saveBtn.type = 'button';
+                        saveBtn.className = 'icon-btn';
+                        saveBtn.textContent = '✓';
+                        saveBtn.addEventListener('click', saveEdit);
+
+                        row.appendChild(editInput);
+                        row.appendChild(saveBtn);
+                        setTimeout(() => editInput.focus(), 10);
+                    } else {
+                        const nameEl = document.createElement('span');
+                        nameEl.className = 'song-item-name';
+                        nameEl.textContent = `${idx + 1}. ${song}`;
+                        nameEl.title = 'Antippen zum Bearbeiten';
+                        nameEl.addEventListener('click', () => {
+                            editingIndex = idx;
+                            renderSingleSongList();
+                        });
+
+                        const actions = document.createElement('div');
+                        actions.className = 'song-item-actions';
+
+                        const editBtn = document.createElement('button');
+                        editBtn.type = 'button';
+                        editBtn.className = 'icon-btn';
+                        editBtn.textContent = '✎';
+                        editBtn.title = 'Bearbeiten';
+                        editBtn.addEventListener('click', () => {
+                            editingIndex = idx;
+                            renderSingleSongList();
+                        });
+
+                        const delBtn = document.createElement('button');
+                        delBtn.type = 'button';
+                        delBtn.className = 'icon-btn del';
+                        delBtn.textContent = '✕';
+                        delBtn.title = 'Löschen';
+                        delBtn.addEventListener('click', () => {
+                            const updated = state.songs.filter((_, i) => i !== idx);
+                            updateSongListAndRebuild(updated);
+                        });
+
+                        actions.appendChild(editBtn);
+                        actions.appendChild(delBtn);
+                        row.appendChild(nameEl);
+                        row.appendChild(actions);
+                    }
+
+                    singleSongListEl.appendChild(row);
+                });
+            }
+
+            function addSingleSong() {
+                const val = inputNewSong.value.trim();
+                if (!val) return;
+                if (state.songs.includes(val)) {
+                    showToast('Dieses Lied ist schon in der Liste!');
+                    return;
+                }
+                inputNewSong.value = '';
+                updateSongListAndRebuild([val, ...state.songs]);
+                showToast(`„${val}“ hinzugefügt`);
+            }
+
+            document.getElementById('btn-add-song').addEventListener('click', addSingleSong);
+            inputNewSong.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addSingleSong();
+                }
+            });
+
+            // Bulk-Editor übernehmen
+            document.getElementById('btn-apply-bulk').addEventListener('click', () => {
+                const lines = textareaBulk.value.split('\n').map(s => s.trim()).filter(Boolean);
+                updateSongListAndRebuild(lines);
+                showToast(`Liste mit ${state.songs.length} Liedern übernommen!`);
+            });
+
+            // Rastergröße umschalten
+            document.getElementById('btn-size-3').addEventListener('click', () => {
+                if (state.gridSize === 3) return;
+                state.gridSize = 3;
+                generateNewCard();
+                refreshManagerUI();
+                showToast('Auf 3×3 Raster umgestellt (ideal ab 9 Liedern)');
+            });
+            document.getElementById('btn-size-4').addEventListener('click', () => {
+                if (state.gridSize === 4) return;
+                state.gridSize = 4;
+                generateNewCard();
+                refreshManagerUI();
+                showToast('Auf 4×4 Raster umgestellt');
+            });
+            document.getElementById('btn-size-5').addEventListener('click', () => {
+                if (state.gridSize === 5) return;
+                state.gridSize = 5;
+                generateNewCard();
+                refreshManagerUI();
+                showToast('Auf 5×5 Raster (+ Joker) umgestellt');
+            });
+
+            // Standard laden / Leeren
+            document.getElementById('btn-load-defaults').addEventListener('click', () => {
+                updateSongListAndRebuild([...DEFAULT_SONGS]);
+                showToast('30 Standard-Weihnachtslieder geladen');
+            });
+            document.getElementById('btn-clear-songs').addEventListener('click', () => {
+                updateSongListAndRebuild([]);
+                showToast('Liste geleert');
+            });
+
+            // =========================================================
+            // TEILEN: LINK KOPIEREN & HTML-DATEI EXPORTIEREN
+            // =========================================================
+            document.getElementById('btn-copy-link').addEventListener('click', () => {
+                const encoded = encodeConfigToHash({ songs: state.songs, gridSize: state.gridSize });
+                const baseUrl = window.location.href.split('#')[0];
+                const shareUrl = `${baseUrl}#config=${encoded}`;
+
+                const ta = document.createElement('textarea');
+                ta.value = shareUrl;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('🔗 Link in die Zwischenablage kopiert!');
+                } catch (e) {
+                    showToast('Kopieren fehlgeschlagen');
+                }
+                document.body.removeChild(ta);
+            });
+
+            document.getElementById('btn-download-html').addEventListener('click', () => {
+                try {
+                    // Sauberen Klon des Dokuments erstellen
+                    const docClone = document.documentElement.cloneNode(true);
+                    // Dynamische Container im Klon leeren & Modals schließen
+                    ['bingo-grid', 'single-song-list', 'host-song-list', 'host-history-list'].forEach(id => {
+                        const el = docClone.querySelector('#' + id);
+                        if (el) el.innerHTML = '';
+                    });
+                    docClone.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+                    const toastClone = docClone.querySelector('#toast');
+                    if (toastClone) toastClone.classList.remove('show');
+
+                    let html = '<!DOCTYPE html>\n' + docClone.outerHTML;
+
+                    // Individuelle Konfiguration sicher einbetten
+                    const safeJson = JSON.stringify({
+                        songs: state.songs,
+                        gridSize: state.gridSize
+                    }).replace(/</g, '\\u003c');
+
+                    const replacement = `/*__EMBEDDED_CONFIG_START__*/\n            const EMBEDDED_CONFIG = ${safeJson};\n            /*__EMBEDDED_CONFIG_END__*/`;
+                    html = html.replace(/\/\*__EMBEDDED_CONFIG_START__\*\/[\s\S]*?\/\*__EMBEDDED_CONFIG_END__\*\//, replacement);
+
+                    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'weihnachtslieder-bingo-custom.html';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+
+                    showToast('💾 HTML-Datei mit deinen Songs gespeichert!');
+                } catch (e) {
+                    console.error(e);
+                    showToast('Fehler beim Speichern der Datei');
+                }
+            });
+
+            // =========================================================
+            // SPIELLEITER-KONTROLLLISTE & VERLAUF
+            // =========================================================
+            const hostSongListEl = document.getElementById('host-song-list');
+            const hostHistoryListEl = document.getElementById('host-history-list');
+            const drawnSongDisplayEl = document.getElementById('drawn-song-display');
+
+            function renderHostLists() {
+                document.getElementById('host-total-count').textContent = state.songs.length;
+                document.getElementById('host-played-count').textContent = state.hostHistory.length;
+                document.getElementById('history-badge').textContent = state.hostHistory.length;
+
+                // 1. Alle Songs zum Abhaken
+                hostSongListEl.innerHTML = '';
+                state.songs.forEach(song => {
+                    const isPlayed = state.hostHistory.includes(song);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'host-song-row' + (isPlayed ? ' played' : '');
+
+                    const label = document.createElement('span');
+                    label.textContent = song;
+
+                    const check = document.createElement('span');
+                    check.className = 'host-check';
+                    check.textContent = '✓';
+
+                    btn.appendChild(label);
+                    btn.appendChild(check);
+
+                    btn.addEventListener('click', () => {
+                        const i = state.hostHistory.indexOf(song);
+                        if (i > -1) state.hostHistory.splice(i, 1);
+                        else state.hostHistory.push(song);
+                        saveState();
+                        renderHostLists();
+                    });
+
+                    hostSongListEl.appendChild(btn);
+                });
+
+                // 2. Nummerierter Verlauf (1, 2, 3...)
+                hostHistoryListEl.innerHTML = '';
+                if (state.hostHistory.length === 0) {
+                    hostHistoryListEl.innerHTML = '<div style="text-align:center; padding: 20px; font-size: 12.5px; color: var(--cream-muted);">Noch kein Lied gespielt.</div>';
+                } else {
+                    state.hostHistory.forEach((song, i) => {
+                        const row = document.createElement('div');
+                        row.className = 'song-item';
+                        row.innerHTML = `<span><strong style="color: var(--gold-light); margin-right: 6px;">${i + 1}.</strong></span>`;
+                        const span = document.createElement('span');
+                        span.style.flex = '1';
+                        span.textContent = song;
+                        row.appendChild(span);
+                        hostHistoryListEl.appendChild(row);
+                    });
+                }
+            }
+
+            document.getElementById('btn-draw-song').addEventListener('click', () => {
+                const unplayed = state.songs.filter(s => !state.hostHistory.includes(s));
+                if (unplayed.length === 0) {
+                    drawnSongDisplayEl.textContent = '🎄 Alle Lieder wurden bereits gespielt!';
+                    return;
+                }
+                const nextSong = unplayed[Math.floor(Math.random() * unplayed.length)];
+                state.hostHistory.push(nextSong);
+                saveState();
+                drawnSongDisplayEl.textContent = `#${state.hostHistory.length}: 🎵 ${nextSong}`;
+                renderHostLists();
+            });
+
+            document.getElementById('btn-host-reset').addEventListener('click', () => {
+                state.hostHistory = [];
+                drawnSongDisplayEl.textContent = 'Bereit zum Ziehen...';
+                saveState();
+                renderHostLists();
+                showToast('Spielleiter-Verlauf zurückgesetzt');
+            });
+
+            // =========================================================
+            // TAB-NAVIGATION IM MANAGER
+            // =========================================================
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.getAttribute('data-tab');
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    ['songs', 'share', 'host'].forEach(t => {
+                        document.getElementById('panel-' + t).classList.toggle('active', t === target);
+                    });
+                });
+            });
+
+            document.getElementById('subtab-single').addEventListener('click', () => {
+                document.getElementById('subtab-single').classList.add('active');
+                document.getElementById('subtab-bulk').classList.remove('active');
+                document.getElementById('editor-single').classList.add('active');
+                document.getElementById('editor-bulk').classList.remove('active');
+            });
+            document.getElementById('subtab-bulk').addEventListener('click', () => {
+                document.getElementById('subtab-bulk').classList.add('active');
+                document.getElementById('subtab-single').classList.remove('active');
+                document.getElementById('editor-bulk').classList.add('active');
+                document.getElementById('editor-single').classList.remove('active');
+                textareaBulk.value = state.songs.join('\n');
+            });
+
+            document.getElementById('host-subtab-all').addEventListener('click', () => {
+                document.getElementById('host-subtab-all').classList.add('active');
+                document.getElementById('host-subtab-history').classList.remove('active');
+                hostSongListEl.style.display = 'flex';
+                hostHistoryListEl.style.display = 'none';
+            });
+            document.getElementById('host-subtab-history').addEventListener('click', () => {
+                document.getElementById('host-subtab-history').classList.add('active');
+                document.getElementById('host-subtab-all').classList.remove('active');
+                hostSongListEl.style.display = 'none';
+                hostHistoryListEl.style.display = 'flex';
+            });
+
+            // =========================================================
+            // GLOBALE BUTTON-EVENTS
+            // =========================================================
+            document.getElementById('btn-rules').addEventListener('click', () => openModal(modalRules));
+            document.getElementById('btn-open-manager').addEventListener('click', openManagerModal);
+
+            document.getElementById('btn-new-card').addEventListener('click', () => {
+                const baseMarked = state.gridSize === 5 ? 1 : 0; // Joker zählt nicht als Spieler-Klick
+                if (state.marked.length > baseMarked) {
+                    openModal(modalConfirmNew);
+                } else {
+                    generateNewCard();
+                    showToast('🎄 Neue Bingo-Karte gemischt!');
+                }
+            });
+
+            document.getElementById('btn-confirm-new-yes').addEventListener('click', () => {
+                generateNewCard();
+                closeAllModals();
+                showToast('🎄 Neue Bingo-Karte gemischt!');
+            });
+
+            document.getElementById('btn-continue-fullhouse').addEventListener('click', () => {
+                closeAllModals();
+                showToast('Weiter geht’s für Full House!');
+            });
+            document.getElementById('btn-win-close').addEventListener('click', closeAllModals);
+
+            document.querySelectorAll('.modal-close-btn, .modal-close-trigger').forEach(btn => {
+                btn.addEventListener('click', closeAllModals);
+            });
+            [modalWin, modalRules, modalConfirmNew, modalManager].forEach(modal => {
+                modal.addEventListener('click', e => {
+                    if (e.target === modal) closeAllModals();
+                });
+            });
+
+            // =========================================================
+            // DEZENTER SCHNEEFALL & KONFETTI
+            // =========================================================
+            function initSnowfall() {
+                const canvas = document.getElementById('snow-canvas');
+                const ctx = canvas.getContext('2d');
+                let w, h;
+                const flakes = [];
+
+                function resize() {
+                    w = canvas.width = window.innerWidth;
+                    h = canvas.height = window.innerHeight;
+                }
+                window.addEventListener('resize', resize);
+                resize();
+
+                for (let i = 0; i < 36; i++) {
+                    flakes.push({
+                        x: Math.random() * w,
+                        y: Math.random() * h,
+                        r: Math.random() * 2 + 0.8,
+                        vy: Math.random() * 0.55 + 0.2,
+                        vx: Math.random() * 0.35 - 0.175,
+                        o: Math.random() * 0.4 + 0.15
+                    });
+                }
+
+                function loop() {
+                    ctx.clearRect(0, 0, w, h);
+                    for (let i = 0; i < flakes.length; i++) {
+                        const f = flakes[i];
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(253, 251, 247, ${f.o})`;
+                        ctx.fill();
+                        f.y += f.vy;
+                        f.x += f.vx;
+                        if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
+                        if (f.x > w) f.x = 0;
+                        if (f.x < 0) f.x = w;
+                    }
+                    requestAnimationFrame(loop);
+                }
+                loop();
+            }
+
+            function launchConfetti() {
+                const canvas = document.getElementById('confetti-canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+
+                const colors = ['#e0b84c', '#f7e4a1', '#dc2626', '#fdfbf7', '#4ade80'];
+                const pieces = [];
+                for (let i = 0; i < 90; i++) {
+                    pieces.push({
+                        x: canvas.width / 2,
+                        y: canvas.height * 0.45,
+                        vx: (Math.random() - 0.5) * 14,
+                        vy: (Math.random() - 0.72) * 16,
+                        size: Math.random() * 7 + 4,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        rot: Math.random() * 360,
+                        vRot: (Math.random() - 0.5) * 12,
+                        life: 1
+                    });
+                }
+
+                function draw() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    let active = false;
+                    pieces.forEach(p => {
+                        if (p.life <= 0) return;
+                        active = true;
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.vy += 0.35;
+                        p.rot += p.vRot;
+                        p.life -= 0.012;
+
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate((p.rot * Math.PI) / 180);
+                        ctx.globalAlpha = Math.max(0, p.life);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                        ctx.restore();
+                    });
+                    if (active) requestAnimationFrame(draw);
+                    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+                draw();
+            }
+
+            window.addEventListener('load', initApp);
+        })();
+    </script>
+</body>
+</html>
